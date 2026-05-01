@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>POLY ORACLE — Live Market Analyst</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --border: #1e1e2e;
+    --accent: #00ff88;
+    --accent2: #7c3aed;
+    --accent3: #f59e0b;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --yes: #00ff88;
+    --no: #ff4466;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: 
+      linear-gradient(rgba(0,255,136,0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,255,136,0.025) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 36px 20px 80px;
+    position: relative;
+    z-index: 1;
+  }
+
+  header { margin-bottom: 32px; text-align: center; }
+
+  .logo {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.35em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+    opacity: 0.7;
+  }
+
+  .live-dot {
+    display: inline-block;
+    width: 6px; height: 6px;
+    background: var(--accent);
+    border-radius: 50%;
+    margin-right: 6px;
+    animation: blink 1.5s ease-in-out infinite;
+    vertical-align: middle;
+  }
+
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+
+  h1 {
+    font-size: clamp(30px, 7vw, 50px);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    background: linear-gradient(135deg, #fff 0%, var(--accent) 60%, #00ccff 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 8px;
+  }
+
+  .subtitle { color: var(--muted); font-size: 13px; font-family: 'Space Mono', monospace; }
+
+  .tabs {
+    display: flex;
+    gap: 4px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 4px;
+    margin-bottom: 20px;
+  }
+
+  .tab {
+    flex: 1;
+    padding: 10px 16px;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .tab.active { background: var(--accent); color: #000; font-weight: 700; }
+
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* Live markets */
+  .live-controls {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+  }
+
+  .search-input {
+    flex: 1;
+    min-width: 180px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    font-size: 14px;
+    padding: 10px 14px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .search-input:focus { border-color: var(--accent); }
+  .search-input::placeholder { color: var(--muted); }
+
+  select.filter-select {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    padding: 10px 12px;
+    outline: none;
+    cursor: pointer;
+  }
+
+  .fetch-btn {
+    background: var(--accent);
+    color: #000;
+    border: none;
+    border-radius: 10px;
+    font-family: 'Space Mono', monospace;
+    font-weight: 700;
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    padding: 10px 16px;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+
+  .fetch-btn:hover:not(:disabled) { background: #00ffaa; }
+  .fetch-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .markets-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    max-height: 460px;
+    overflow-y: auto;
+    padding-right: 2px;
+  }
+
+  .markets-list::-webkit-scrollbar { width: 3px; }
+  .markets-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .market-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    padding: 12px 14px;
+    cursor: pointer;
+    transition: all 0.18s;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .market-card:hover {
+    border-color: var(--accent);
+    background: rgba(0,255,136,0.03);
+  }
+
+  .prob-circle {
+    flex-shrink: 0;
+    width: 42px; height: 42px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Space Mono', monospace;
+    font-weight: 700;
+    font-size: 11px;
+    border: 2px solid;
+  }
+
+  .market-info { flex: 1; min-width: 0; }
+
+  .market-title {
+    font-weight: 600;
+    font-size: 13px;
+    line-height: 1.4;
+    margin-bottom: 3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .market-meta {
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    color: var(--muted);
+    display: flex;
+    gap: 10px;
+  }
+
+  .market-vol { color: var(--accent3); }
+
+  .analyze-market-btn {
+    flex-shrink: 0;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--accent);
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.1em;
+    padding: 5px 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+
+  .analyze-market-btn:hover { background: rgba(0,255,136,0.1); border-color: var(--accent); }
+
+  .status-bar {
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    color: var(--muted);
+    text-align: center;
+    padding: 8px;
+    letter-spacing: 0.05em;
+  }
+
+  .empty-state {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 0.05em;
+  }
+
+  /* Manual input */
+  .input-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 22px;
+    margin-bottom: 16px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .input-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--accent2), var(--accent), #00ccff);
+  }
+
+  .input-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+    display: block;
+  }
+
+  textarea {
+    width: 100%;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    font-size: 14px;
+    padding: 12px 14px;
+    resize: none;
+    outline: none;
+    transition: border-color 0.2s;
+    min-height: 90px;
+  }
+
+  textarea:focus { border-color: var(--accent); }
+  textarea::placeholder { color: var(--muted); }
+
+  .examples {
+    margin-top: 10px;
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .example-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    padding: 4px 10px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .example-btn:hover { border-color: var(--accent); color: var(--accent); background: rgba(0,255,136,0.05); }
+
+  .analyze-btn {
+    width: 100%;
+    background: var(--accent);
+    color: #000;
+    border: none;
+    border-radius: 12px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 14px;
+    letter-spacing: 0.05em;
+    padding: 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+    margin-top: 14px;
+  }
+
+  .analyze-btn:hover:not(:disabled) {
+    background: #00ffaa;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 20px rgba(0,255,136,0.3);
+  }
+
+  .analyze-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  /* Loading */
+  .loading { display: none; text-align: center; padding: 36px; font-family: 'Space Mono', monospace; color: var(--accent); font-size: 12px; letter-spacing: 0.15em; }
+  .loading.active { display: block; }
+  .pulse-ring { width: 44px; height: 44px; border: 2px solid var(--accent); border-top-color: transparent; border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 14px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Context banner */
+  .context-banner { display: none; background: rgba(0,255,136,0.06); border: 1px solid rgba(0,255,136,0.2); border-radius: 10px; padding: 12px 16px; margin-bottom: 14px; font-family: 'Space Mono', monospace; font-size: 11px; }
+  .context-banner.active { display: block; }
+  .context-title { color: var(--accent); letter-spacing: 0.1em; margin-bottom: 5px; font-size: 9px; text-transform: uppercase; }
+  .context-data { color: var(--text); display: flex; gap: 16px; flex-wrap: wrap; }
+
+  /* Error */
+  .error-card { display: none; background: rgba(255,68,102,0.08); border: 1px solid rgba(255,68,102,0.2); border-radius: 12px; padding: 14px 18px; color: var(--no); font-family: 'Space Mono', monospace; font-size: 11px; margin-bottom: 14px; line-height: 1.5; }
+  .error-card.active { display: block; }
+
+  /* Result */
+  .result-card { display: none; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; animation: slideUp 0.35s ease; }
+  .result-card.active { display: block; }
+  @keyframes slideUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+
+  .verdict-bar { padding: 18px 22px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--border); }
+  .verdict-yes { background: rgba(0,255,136,0.08); }
+  .verdict-no { background: rgba(255,68,102,0.08); }
+  .verdict-skip { background: rgba(245,158,11,0.08); }
+
+  .verdict-label { font-family: 'Space Mono', monospace; font-size: 9px; letter-spacing: 0.2em; color: var(--muted); text-transform: uppercase; margin-bottom: 3px; }
+  .verdict-text { font-weight: 800; font-size: 20px; letter-spacing: -0.02em; }
+  .verdict-yes .verdict-text { color: var(--yes); }
+  .verdict-no .verdict-text { color: var(--no); }
+  .verdict-skip .verdict-text { color: var(--accent3); }
+
+  .prob-display { text-align: right; }
+  .prob-number { font-family: 'Space Mono', monospace; font-size: 32px; font-weight: 700; line-height: 1; }
+  .verdict-yes .prob-number { color: var(--yes); }
+  .verdict-no .prob-number { color: var(--no); }
+  .verdict-skip .prob-number { color: var(--accent3); }
+  .prob-sublabel { font-family: 'Space Mono', monospace; font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; }
+
+  .price-compare { padding: 12px 22px; border-bottom: 1px solid var(--border); display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  .price-item { font-family: 'Space Mono', monospace; font-size: 11px; }
+  .price-item .pi-label { color: var(--muted); font-size: 9px; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 2px; }
+  .price-item .pi-value { font-weight: 700; }
+
+  .edge-badge { margin-left: auto; padding: 5px 10px; border-radius: 20px; font-family: 'Space Mono', monospace; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
+  .edge-positive { background: rgba(0,255,136,0.15); color: var(--yes); }
+  .edge-negative { background: rgba(255,68,102,0.15); color: var(--no); }
+  .edge-neutral { background: rgba(100,116,139,0.15); color: var(--muted); }
+
+  .prob-bar-container { padding: 12px 22px; border-bottom: 1px solid var(--border); }
+  .prob-bar-labels { display: flex; justify-content: space-between; font-family: 'Space Mono', monospace; font-size: 9px; color: var(--muted); margin-bottom: 5px; text-transform: uppercase; }
+  .prob-bar-track { height: 7px; background: rgba(255,68,102,0.25); border-radius: 4px; overflow: hidden; }
+  .prob-bar-fill { height: 100%; background: var(--yes); border-radius: 4px; transition: width 1s cubic-bezier(0.4,0,0.2,1); width: 0%; }
+
+  .result-body { padding: 20px 22px; }
+  .section { margin-bottom: 18px; }
+  .section-title { font-family: 'Space Mono', monospace; font-size: 9px; letter-spacing: 0.25em; color: var(--accent); text-transform: uppercase; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+  .section-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+  .section-content { color: #cbd5e1; font-size: 14px; line-height: 1.7; }
+
+  .factors-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .factor-item { background: rgba(255,255,255,0.02); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.5; }
+  .factor-yes { border-left: 3px solid var(--yes); }
+  .factor-no { border-left: 3px solid var(--no); }
+  .factor-tag { font-family: 'Space Mono', monospace; font-size: 9px; letter-spacing: 0.2em; text-transform: uppercase; margin-bottom: 3px; }
+  .factor-yes .factor-tag { color: var(--yes); }
+  .factor-no .factor-tag { color: var(--no); }
+
+  .bet-box { background: rgba(0,255,136,0.05); border: 1px solid rgba(0,255,136,0.2); border-radius: 12px; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .bet-box.skip-box { background: rgba(245,158,11,0.05); border-color: rgba(245,158,11,0.2); }
+  .bet-info { flex: 1; }
+  .bet-action { font-weight: 700; font-size: 17px; margin-bottom: 2px; }
+  .bet-yes .bet-action { color: var(--yes); }
+  .bet-no .bet-action { color: var(--no); }
+  .bet-skip .bet-action { color: var(--accent3); }
+  .bet-reasoning { font-family: 'Space Mono', monospace; font-size: 11px; color: var(--muted); line-height: 1.5; }
+
+  .confidence-badge { font-family: 'Space Mono', monospace; font-size: 10px; padding: 5px 10px; border-radius: 20px; text-transform: uppercase; letter-spacing: 0.1em; white-space: nowrap; }
+  .conf-high { background: rgba(0,255,136,0.15); color: var(--yes); }
+  .conf-med { background: rgba(245,158,11,0.15); color: var(--accent3); }
+  .conf-low { background: rgba(255,68,102,0.15); color: var(--no); }
+
+  .disclaimer { margin-top: 14px; padding: 10px 12px; background: rgba(255,255,255,0.02); border-radius: 8px; font-family: 'Space Mono', monospace; font-size: 10px; color: var(--muted); line-height: 1.6; }
+
+  @media (max-width: 520px) {
+    .factors-grid { grid-template-columns: 1fr; }
+    .bet-box { flex-direction: column; align-items: flex-start; }
+    .price-compare { gap: 10px; }
+    .edge-badge { margin-left: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="logo"><span class="live-dot"></span>Live Data · Polymarket Intelligence</div>
+    <h1>POLY ORACLE</h1>
+    <p class="subtitle">Real-time Polymarket data + AI analysis</p>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" id="tab-btn-live" onclick="switchTab('live')">⬡ Live Markets</button>
+    <button class="tab" id="tab-btn-manual" onclick="switchTab('manual')">✎ Manual Input</button>
+  </div>
+
+  <!-- LIVE TAB -->
+  <div class="tab-content active" id="tab-live">
+    <div class="live-controls">
+      <input type="text" class="search-input" id="searchInput" placeholder="Cari: bitcoin, election, fed, trump..." oninput="filterMarkets()">
+      <select class="filter-select" id="sortSelect" onchange="filterMarkets()">
+        <option value="volume">Sort: Volume 24h</option>
+        <option value="prob_high">Prob: Tinggi dulu</option>
+        <option value="prob_low">Prob: Rendah dulu</option>
+      </select>
+      <button class="fetch-btn" id="fetchBtn" onclick="fetchMarkets()">↻ REFRESH</button>
+    </div>
+    <div class="error-card" id="liveError"></div>
+    <div id="marketsList"><div class="empty-state">⬡<br><br>Loading market dari Polymarket...</div></div>
+    <div class="status-bar" id="statusBar"></div>
+  </div>
+
+  <!-- MANUAL TAB -->
+  <div class="tab-content" id="tab-manual">
+    <div class="input-card">
+      <label class="input-label">// Paste market question atau deskripsi</label>
+      <textarea id="marketInput" placeholder="Contoh: 'Will Bitcoin reach $100,000 before December 31, 2025?' &#10;&#10;Makin banyak info yang lo kasih (harga YES sekarang, deadline, konteks), makin akurat analisisnya." rows="4"></textarea>
+      <div class="examples">
+        <span style="font-family:'Space Mono',monospace;font-size:9px;color:var(--muted);letter-spacing:0.1em">CONTOH:</span>
+        <button class="example-btn" onclick="fillExample(0)">BTC $100k</button>
+        <button class="example-btn" onclick="fillExample(1)">Fed Rate Cut</button>
+        <button class="example-btn" onclick="fillExample(2)">Crypto ETF</button>
+      </div>
+      <button class="analyze-btn" id="analyzeBtn" onclick="analyzeManual()">⬡ ANALYZE</button>
+    </div>
+  </div>
+
+  <!-- Shared: context + result -->
+  <div class="context-banner" id="contextBanner">
+    <div class="context-title">// Live Market Data (Polymarket Gamma API)</div>
+    <div class="context-data" id="contextData"></div>
+  </div>
+
+  <div class="loading" id="loading">
+    <div class="pulse-ring"></div>
+    ANALYZING...
+  </div>
+
+  <div class="error-card" id="analyzeError"></div>
+
+  <div class="result-card" id="resultCard">
+    <div class="verdict-bar" id="verdictBar">
+      <div>
+        <div class="verdict-label">// Rekomendasi</div>
+        <div class="verdict-text" id="verdictText">—</div>
+      </div>
+      <div class="prob-display">
+        <div class="prob-number" id="probNumber">—</div>
+        <div class="prob-sublabel">AI Est. Prob</div>
+      </div>
+    </div>
+
+    <div class="price-compare" id="priceCompare" style="display:none">
+      <div class="price-item">
+        <div class="pi-label">Market Price (YES)</div>
+        <div class="pi-value" id="marketPriceDisplay">—</div>
+      </div>
+      <div class="price-item">
+        <div class="pi-label">AI Estimate</div>
+        <div class="pi-value" id="aiPriceDisplay">—</div>
+      </div>
+      <div class="price-item">
+        <div class="pi-label">24h Volume</div>
+        <div class="pi-value" id="volumeDisplay">—</div>
+      </div>
+      <div class="edge-badge" id="edgeBadge">—</div>
+    </div>
+
+    <div class="prob-bar-container">
+      <div class="prob-bar-labels"><span>NO (0%)</span><span>YES (100%)</span></div>
+      <div class="prob-bar-track"><div class="prob-bar-fill" id="probBarFill"></div></div>
+    </div>
+
+    <div class="result-body">
+      <div class="section">
+        <div class="section-title">// Ringkasan Event</div>
+        <div class="section-content" id="summary"></div>
+      </div>
+      <div class="section">
+        <div class="section-title">// Faktor Analisis</div>
+        <div class="factors-grid" id="factorsGrid"></div>
+      </div>
+      <div class="section">
+        <div class="section-title">// Rekomendasi</div>
+        <div id="betBox"></div>
+      </div>
+      <div class="disclaimer">⚠ Bukan financial advice. AI bisa salah. Selalu DYOR sebelum bet nyata. Prediction market = risiko kehilangan seluruh modal.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+let allMarkets = [];
+let selectedMarket = null;
+
+const EXAMPLES = [
+  "Will Bitcoin (BTC) reach $100,000 before December 31, 2025? Current market price on Polymarket is YES at 0.42 USDC.",
+  "Will the Federal Reserve cut interest rates at least once before July 2025? Current price: YES at 0.55 USDC.",
+  "Will the US approve a spot Ethereum ETF before Q3 2025? Current Polymarket odds: YES at 0.38 USDC."
+];
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  document.getElementById('tab-' + tab).classList.add('active');
+  document.getElementById('tab-btn-' + tab).classList.add('active');
+  resetResult();
+}
+
+function fillExample(i) {
+  document.getElementById('marketInput').value = EXAMPLES[i];
+}
+
+function resetResult() {
+  document.getElementById('resultCard').classList.remove('active');
+  document.getElementById('analyzeError').classList.remove('active');
+  document.getElementById('contextBanner').classList.remove('active');
+  selectedMarket = null;
+}
+
+async function fetchMarkets() {
+  const btn = document.getElementById('fetchBtn');
+  const errEl = document.getElementById('liveError');
+  btn.disabled = true;
+  btn.textContent = '...';
+  errEl.classList.remove('active');
+  document.getElementById('statusBar').textContent = 'Fetching dari Polymarket Gamma API...';
+  document.getElementById('marketsList').innerHTML = '<div class="empty-state">⬡<br><br>Loading...</div>';
+
+  try {
+    const url = 'https://gamma-api.polymarket.com/markets?active=true&closed=false&limit=50&order=volume24hr&ascending=false';
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const raw = await resp.json();
+    const data = Array.isArray(raw) ? raw : (raw.data || raw.markets || []);
+
+    allMarkets = data
+      .filter(m => m.question && m.outcomePrices)
+      .map(m => {
+        let yesPrice = 0;
+        try {
+          const p = typeof m.outcomePrices === 'string' ? JSON.parse(m.outcomePrices) : m.outcomePrices;
+          yesPrice = parseFloat(p[0]) || 0;
+        } catch {}
+        return {
+          id: m.id,
+          question: m.question,
+          yesPrice,
+          volume24h: parseFloat(m.volume24hr) || 0,
+          endDate: m.endDate,
+          raw: m
+        };
+      })
+      .filter(m => m.yesPrice > 0.01 && m.yesPrice < 0.99);
+
+    renderMarkets(allMarkets);
+    document.getElementById('statusBar').textContent = `${allMarkets.length} markets loaded · ${new Date().toLocaleTimeString()}`;
+  } catch (err) {
+    errEl.innerHTML = `⚠ Gagal fetch data Polymarket.<br>Kemungkinan CORS issue di browser ini (umum di beberapa environment).<br>Error: ${err.message}<br><br>Coba tab Manual Input untuk analisis manual.`;
+    errEl.classList.add('active');
+    document.getElementById('marketsList').innerHTML = '<div class="empty-state">⬡<br><br>Gagal load. Coba REFRESH.</div>';
+    document.getElementById('statusBar').textContent = '';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '↻ REFRESH';
+  }
+}
+
+function filterMarkets() {
+  const q = document.getElementById('searchInput').value.toLowerCase();
+  const sort = document.getElementById('sortSelect').value;
+  let filtered = allMarkets.filter(m => m.question.toLowerCase().includes(q));
+  if (sort === 'volume') filtered.sort((a,b) => b.volume24h - a.volume24h);
+  else if (sort === 'prob_high') filtered.sort((a,b) => b.yesPrice - a.yesPrice);
+  else if (sort === 'prob_low') filtered.sort((a,b) => a.yesPrice - b.yesPrice);
+  renderMarkets(filtered);
+}
+
+function renderMarkets(markets) {
+  const el = document.getElementById('marketsList');
+  if (!markets.length) {
+    el.innerHTML = '<div class="empty-state">⬡<br><br>Tidak ada market ditemukan</div>';
+    return;
+  }
+  const colorOf = p => p >= 0.6 ? 'var(--yes)' : p <= 0.4 ? 'var(--no)' : 'var(--accent3)';
+  el.innerHTML = '<div class="markets-list">' + markets.slice(0, 35).map(m => {
+    const pct = Math.round(m.yesPrice * 100);
+    const c = colorOf(m.yesPrice);
+    const vol = m.volume24h >= 1000 ? '$' + (m.volume24h/1000).toFixed(1)+'k' : '$'+Math.round(m.volume24h);
+    const end = m.endDate ? new Date(m.endDate).toLocaleDateString('id-ID',{day:'numeric',month:'short'}) : '—';
+    return `<div class="market-card">
+      <div class="prob-circle" style="border-color:${c};color:${c}">${pct}%</div>
+      <div class="market-info">
+        <div class="market-title" title="${m.question}">${m.question}</div>
+        <div class="market-meta"><span class="market-vol">Vol 24h: ${vol}</span><span>End: ${end}</span></div>
+      </div>
+      <button class="analyze-market-btn" onclick="analyzeMarket('${m.id}')">ANALYZE ⬡</button>
+    </div>`;
+  }).join('') + '</div>';
+}
+
+function analyzeMarket(id) {
+  const m = allMarkets.find(x => x.id === id);
+  if (!m) return;
+  selectedMarket = m;
+
+  const vol = m.volume24h >= 1000 ? '$'+(m.volume24h/1000).toFixed(1)+'k' : '$'+Math.round(m.volume24h);
+  document.getElementById('contextData').innerHTML = `
+    <span>YES: <strong style="color:var(--yes)">${(m.yesPrice*100).toFixed(1)}%</strong></span>
+    <span>NO: <strong style="color:var(--no)">${((1-m.yesPrice)*100).toFixed(1)}%</strong></span>
+    <span>Vol 24h: <strong style="color:var(--accent3)">${vol}</strong></span>
+    <span>End: ${m.endDate ? new Date(m.endDate).toLocaleDateString('id-ID') : '—'}</span>
+  `;
+  document.getElementById('contextBanner').classList.add('active');
+
+  const prompt = `LIVE POLYMARKET DATA (fetched real-time from Gamma API):
+Question: "${m.question}"
+Current YES price: ${(m.yesPrice*100).toFixed(1)}% (market-implied probability)
+Current NO price: ${((1-m.yesPrice)*100).toFixed(1)}%
+24h Trading volume: ${vol}
+End date: ${m.endDate ? new Date(m.endDate).toLocaleDateString('en-US') : 'unknown'}
+
+Analyze this market. Compare your estimated TRUE probability vs the current market price to identify edge.`;
+
+  runAnalysis(prompt, m);
+}
+
+async function analyzeManual() {
+  const input = document.getElementById('marketInput').value.trim();
+  if (!input) { alert('Paste deskripsi market dulu!'); return; }
+  selectedMarket = null;
+  document.getElementById('contextBanner').classList.remove('active');
+  runAnalysis(input, null);
+}
+
+async function runAnalysis(prompt, marketData) {
+  document.getElementById('analyzeBtn').disabled = true;
+  document.getElementById('loading').classList.add('active');
+  document.getElementById('resultCard').classList.remove('active');
+  document.getElementById('analyzeError').classList.remove('active');
+
+  const sys = `You are POLY ORACLE, an expert prediction market analyst for Polymarket.
+Respond ONLY with valid JSON, no markdown or extra text:
+{
+  "estimated_probability": <0-100>,
+  "recommendation": "BET YES" | "BET NO" | "SKIP",
+  "confidence": "HIGH" | "MEDIUM" | "LOW",
+  "summary": "<2-3 sentence event description>",
+  "factors_yes": ["<factor>", "<factor>"],
+  "factors_no": ["<factor>", "<factor>"],
+  "bet_reasoning": "<1-2 sentence explanation>",
+  "edge_assessment": "<note on mispricing vs current price>"
+}
+Be rigorous. Compare your probability to market price. Identify any edge.`;
+
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-20250514",
+        max_tokens: 1000,
+        system: sys,
+        messages: [{ role: "user", content: prompt }]
+      })
+    });
+    const data = await res.json();
+    const text = data.content?.find(b => b.type === 'text')?.text || '';
+    let result;
+    try { result = JSON.parse(text.replace(/```json|```/g,'').trim()); }
+    catch { throw new Error('Parse error. Coba lagi.'); }
+    renderResult(result, marketData);
+  } catch (err) {
+    const el = document.getElementById('analyzeError');
+    el.textContent = '⚠ Error: ' + (err.message || 'Gagal konek ke AI.');
+    el.classList.add('active');
+  } finally {
+    document.getElementById('analyzeBtn').disabled = false;
+    document.getElementById('loading').classList.remove('active');
+  }
+}
+
+function renderResult(r, marketData) {
+  const prob = Math.max(0, Math.min(100, r.estimated_probability));
+  const rec = r.recommendation || 'SKIP';
+  const conf = r.confidence || 'MEDIUM';
+
+  const vBar = document.getElementById('verdictBar');
+  vBar.className = 'verdict-bar ' + (rec==='BET YES'?'verdict-yes':rec==='BET NO'?'verdict-no':'verdict-skip');
+  document.getElementById('verdictText').textContent = rec;
+  document.getElementById('probNumber').textContent = prob + '%';
+
+  const priceRow = document.getElementById('priceCompare');
+  if (marketData) {
+    priceRow.style.display = 'flex';
+    const mp = Math.round(marketData.yesPrice * 100);
+    const edge = prob - mp;
+    const vol = marketData.volume24h >= 1000 ? '$'+(marketData.volume24h/1000).toFixed(1)+'k' : '$'+Math.round(marketData.volume24h);
+    document.getElementById('marketPriceDisplay').textContent = mp + '%';
+    document.getElementById('aiPriceDisplay').textContent = prob + '%';
+    document.getElementById('volumeDisplay').textContent = vol;
+    const badge = document.getElementById('edgeBadge');
+    if (edge > 5) { badge.textContent = '↑ Edge +'+edge+'%'; badge.className = 'edge-badge edge-positive'; }
+    else if (edge < -5) { badge.textContent = '↓ Edge '+edge+'%'; badge.className = 'edge-badge edge-negative'; }
+    else { badge.textContent = '≈ Fair Price'; badge.className = 'edge-badge edge-neutral'; }
+  } else {
+    priceRow.style.display = 'none';
+  }
+
+  setTimeout(() => { document.getElementById('probBarFill').style.width = prob + '%'; }, 100);
+  document.getElementById('summary').textContent = r.summary || '—';
+
+  const grid = document.getElementById('factorsGrid');
+  grid.innerHTML = '';
+  (r.factors_yes||[]).forEach(f => grid.innerHTML += `<div class="factor-item factor-yes"><div class="factor-tag">↑ Pro YES</div>${f}</div>`);
+  (r.factors_no||[]).forEach(f => grid.innerHTML += `<div class="factor-item factor-no"><div class="factor-tag">↓ Pro NO</div>${f}</div>`);
+
+  const bc = rec==='BET YES'?'bet-yes':rec==='BET NO'?'bet-no':'bet-skip';
+  const bx = rec==='SKIP'?'bet-box skip-box':'bet-box';
+  const cc = conf==='HIGH'?'conf-high':conf==='LOW'?'conf-low':'conf-med';
+  const edge = r.edge_assessment ? `<br><span style="color:var(--accent);font-size:10px">${r.edge_assessment}</span>` : '';
+  document.getElementById('betBox').innerHTML = `
+    <div class="${bx} ${bc}">
+      <div class="bet-info">
+        <div class="bet-action">${rec}</div>
+        <div class="bet-reasoning">${r.bet_reasoning||'—'}${edge}</div>
+      </div>
+      <div class="confidence-badge ${cc}">${conf} CONF</div>
+    </div>`;
+
+  document.getElementById('resultCard').classList.add('active');
+  document.getElementById('resultCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+// Auto fetch on load
+fetchMarkets();
+</script>
+</body>
+</html>
